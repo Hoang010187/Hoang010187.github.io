@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tính toán năng lượng dinh dưỡng</title>
+<style>
+  body{font-family:Arial,sans-serif;max-width:850px;margin:20px auto;padding:0 15px;background:#f5f7fa;}
+  .card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 2px 8px rgba(0,0,0,.08);}
+  h1{color:#1a73e8;text-align:center;}
+  h2{color:#333;border-bottom:2px solid #eee;padding-bottom:6px;}
+  label{display:block;margin:10px 0 4px;font-weight:bold;font-size:14px;}
+  input,select{width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;box-sizing:border-box;}
+  button{background:#1a73e8;color:#fff;border:none;padding:11px 18px;border-radius:6px;cursor:pointer;font-size:15px;margin-top:12px;}
+  button:hover{background:#155ab6;}
+  .kq{background:#e8f0fe;padding:14px;border-radius:8px;margin-top:12px;line-height:1.8;}
+  .canhbao{color:#c62828;font-weight:bold;}
+  .mon{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;margin-bottom:8px;}
+  .tong{background:#fff3e0;padding:12px;border-radius:8px;margin-top:12px;font-weight:bold;}
+  .footer{font-size:12px;color:#777;text-align:center;margin-top:20px;}
+</style>
+</head>
+<body>
+
+<h1>🧮 Ứng dụng tính năng lượng</h1>
+
+<!-- 1. NHU CẦU NĂNG LƯỢNG -->
+<div class="card">
+  <h2>1. Thông tin cơ thể & nhu cầu năng lượng</h2>
+  <label>Giới tính</label>
+  <select id="gender"><option value="nam">Nam</option><option value="nu">Nữ</option></select>
+
+  <label>Tuổi</label>
+  <input type="number" id="age" placeholder="VD: 30">
+
+  <label>Chiều cao (cm)</label>
+  <input type="number" id="height" placeholder="VD: 170">
+
+  <label>Cân nặng (kg)</label>
+  <input type="number" id="weight" placeholder="VD: 65">
+
+  <label>Mức độ hoạt động</label>
+  <select id="activity">
+    <option value="1.2">Ít vận động</option>
+    <option value="1.375">Vận động nhẹ (1–3 ngày/tuần)</option>
+    <option value="1.55">Vận động vừa (3–5 ngày/tuần)</option>
+    <option value="1.725">Năng động (6–7 ngày/tuần)</option>
+    <option value="1.9">Rất năng động</option>
+  </select>
+
+  <label>Mục tiêu</label>
+  <select id="goal">
+    <option value="lose">Giảm cân (-500 kcal)</option>
+    <option value="keep">Giữ nguyên</option>
+    <option value="gain">Tăng cân (+300 kcal)</option>
+  </select>
+
+  <button onclick="tinhNhuCau()">Tính nhu cầu năng lượng</button>
+  <div id="ketQuaNhuCau" class="kq">Chưa tính.</div>
+</div>
+
+<!-- 2. NHẬT KÝ BỮA ĂN -->
+<div class="card">
+  <h2>2. Nhật ký bữa ăn (ước tính hấp thụ)</h2>
+  <label>Chọn món ăn</label>
+  <select id="foodSelect"></select>
+
+  <label>Khối lượng (gram)</label>
+  <input type="number" id="amount" placeholder="VD: 150">
+
+  <label>Cách chế biến</label>
+  <select id="cookSelect">
+    <option value="1.0">Ăn sống (hệ số 1.0)</option>
+    <option value="0.93">Luộc / hấp (hệ số 0.93)</option>
+    <option value="0.97">Nướng (hệ số 0.97)</option>
+    <option value="1.0">Chiên / xào (hệ số 1.0)</option>
+  </select>
+
+  <button onclick="themMon()">Thêm vào bữa ăn</button>
+
+  <div id="dsMon" style="margin-top:12px;"></div>
+  <div id="tongKet" class="tong">Tổng năng lượng hấp thụ: 0 kcal</div>
+</div>
+
+<p class="footer">⚠️ Kết quả chỉ mang tính tham khảo, không thay thế tư vấn y tế.</p>
+
+<script>
+// Bảng thực phẩm mẫu (kcal/100g sống)
+const FOODS = [
+  {name:"Cơm trắng", kcal:130},
+  {name:"Ức gà", kcal:165},
+  {name:"Trứng gà", kcal:155},
+  {name:"Rau muống", kcal:25},
+  {name:"Chuối", kcal:89},
+  {name:"Thịt bò", kcal:250},
+  {name:"Cá basa", kcal:90},
+  {name:"Bún tươi", kcal:110}
+];
+let mealItems = [];
+let mucTieuKcal = 0;
+
+// Hiển thị danh sách món
+const sel = document.getElementById('foodSelect');
+FOODS.forEach((f,i)=>{
+  const opt = document.createElement('option');
+  opt.value = i; opt.textContent = f.name + ` (${f.kcal} kcal/100g)`;
+  sel.appendChild(opt);
+});
+
+// Tính BMR, TDEE, mục tiêu
+function tinhNhuCau(){
+  const g = gender.value, a = +age.value, h = +height.value, w = +weight.value;
+  const act = +activity.value, goal = document.getElementById('goal').value;
+  if(!a || !h || !w){ ketQuaNhuCau.innerHTML = '<span class="canhbao">⚠️ Nhập đủ tuổi, chiều cao, cân nặng!</span>'; return; }
+
+  let bmr = (g==='nam') ? 10*w + 6.25*h - 5*a + 5 : 10*w + 6.25*h - 5*a - 161;
+  let tdee = bmr * act;
+  let target = goal==='lose' ? tdee-500 : goal==='gain' ? tdee+300 : tdee;
+  const minSafe = (g==='nam') ? 1500 : 1200;
+  let canhbao = "";
+  if(target < minSafe){ target = minSafe; canhbao = `<p class="canhbao">⚠️ Mục tiêu quá thấp, đã tự nâng lên ngưỡng an toàn ${minSafe} kcal.</p>`; }
+  mucTieuKcal = Math.round(target);
+
+  const protein = w * (goal==='lose' ? 2.0 : 1.6);
+  const fat = (target*0.25)/9;
+  const carb = (target - protein*4 - fat*9)/4;
+
+  ketQuaNhuCau.innerHTML = `
+    <p>🔥 <b>BMR:</b> ${Math.round(bmr)} kcal/ngày</p>
+    <p>⚡ <b>TDEE:</b> ${Math.round(tdee)} kcal/ngày</p>
+    <p>🎯 <b>Mục tiêu:</b> ${mucTieuKcal} kcal/ngày</p>
+    <p>🥩 Protein: ~${Math.round(protein)}g | 🥑 Fat: ~${Math.round(fat)}g | 🍚 Carb: ~${Math.round(carb)}g</p>
+    ${canhbao}`;
+}
+
+// Thêm món vào nhật ký
+function themMon(){
+  const idx = +foodSelect.value;
+  const amount = +document.getElementById('amount').value;
+  const R = +cookSelect.value;
+  if(!amount || amount<=0){ alert("Nhập khối lượng hợp lệ!"); return; }
+
+  const food = FOODS[idx];
+  const D = 0.95; // hệ số tiêu hóa mặc định
+  const absorbed = (amount/100) * food.kcal * R * D;
+
+  mealItems.push({name:food.name, amount, absorbed});
+  renderMeal();
+}
+
+function renderMeal(){
+  let html = mealItems.map(m => `<div>• ${m.name}: ${m.amount}g → <b>${Math.round(m.absorbed)} kcal</b></div>`).join('');
+  dsMon.innerHTML = html || "<i>Chưa có món nào.</i>";
+  const tong = mealItems.reduce((s,m)=>s+m.absorbed,0);
+  let soSanh = "";
+  if(mucTieuKcal>0){
+    const chenh = mucTieuKcal - tong;
+    soSanh = chenh >= 0 ? `<br>✅ Còn thiếu so với mục tiêu: ${Math.round(chenh)} kcal`
+                        : `<br>⚠️ Vượt mục tiêu: ${Math.round(-chenh)} kcal`;
+  }
+  tongKet.innerHTML = `Tổng năng lượng hấp thụ: <b>${Math.round(tong)} kcal</b>${soSanh}`;
+}
+</script>
+</body>
+</html>
